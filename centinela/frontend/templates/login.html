@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Centinela · Ingreso</title><link rel="stylesheet" href="/static/css/style.css"></head>
+<body><div class="app" style="max-width:380px;margin-top:10vh"><div class="panel"><h2>Centinela</h2>
+<p style="color:var(--text-dim)">Sistema de detección de ciberataques</p>
+<label>Usuario<br><input id="u" autocomplete="username" style="width:100%;padding:9px;margin:4px 0 10px"></label>
+<label>Contraseña<br><input id="p" type="password" autocomplete="current-password" style="width:100%;padding:9px;margin:4px 0 10px"></label>
+<button class="btn btn-primary" id="go" style="width:100%">Ingresar</button><p id="e" style="color:#F16565" role="alert"></p></div></div>
+<script>document.getElementById('go').onclick=async()=>{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value,password:p.value})});
+if(r.ok)location='/';else e.textContent='Credenciales inválidas';};
+document.getElementById('p').onkeydown=e=>{if(e.key==='Enter')go.click()};</script></body></html>

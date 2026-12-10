@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Centinela · Sistema de Detección de Ciberataques</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============ HEADER ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" id="pulseDot"></span>
+      <div class="brand-text">
+        <h1>Centinela</h1>
+        <p>Sistema de Detección de Ciberataques &middot; Entorno Simulado</p>
+      </div>
+    </div>
+
+    <div class="phase-switch" role="tablist" aria-label="Fase del experimento">
+      <button class="phase-btn active" data-fase="postest" id="btnPostest">
+        Postest <span class="phase-sub">Sistema activo</span>
+      </button>
+      <button class="phase-btn" data-fase="pretest" id="btnPretest">
+        Pretest <span class="phase-sub">Proceso manual</span>
+      </button>
+    </div>
+
+    <div class="controls">
+      <span class="badge" id="userChip"></span>
+      <a class="btn btn-ghost" href="/logout">Salir</a>
+      <button class="btn btn-ghost" id="btnConfig" title="Ajustes de simulación">Ajustes</button>
+      <button class="btn btn-primary" id="btnToggleRun">Iniciar simulación</button>
+    </div>
+  </header>
+
+  <!-- ============ CONFIG PANEL (oculto por defecto) ============ -->
+  <div class="config-panel" id="configPanel">
+    <div class="config-row">
+      <label>Velocidad de simulación</label>
+      <input type="range" id="rangeSpeed" min="0.5" max="6" step="0.5" value="1">
+      <span id="speedValue">1.0x</span>
+    </div>
+    <div class="config-row">
+      <label>Eventos por ciclo</label>
+      <input type="range" id="rangeEvents" min="2" max="30" step="1" value="8">
+      <span id="eventsValue">8</span>
+    </div>
+    <div class="config-row">
+      <label>Proporción de ataques</label>
+      <input type="range" id="rangeAttack" min="5" max="60" step="5" value="18">
+      <span id="attackValue">18%</span>
+    </div>
+    <button class="btn btn-danger-outline" id="btnResetDb">Reiniciar base de datos</button>
+  </div>
+
+  <!-- ============ KPI CARDS ============ -->
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">Paquetes analizados</span>
+      <span class="kpi-value" id="kpiPaquetes">0</span>
+      <span class="kpi-foot">tasa de monitoreo continuo</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Patrones anómalos</span>
+      <span class="kpi-value" id="kpiAnomalos">0</span>
+      <span class="kpi-foot">detección estadística (z-score)</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Alertas generadas</span>
+      <span class="kpi-value" id="kpiAlertas">0</span>
+      <span class="kpi-foot"><span id="kpiFalsos">0</span> falsos positivos</span>
+    </div>
+    <div class="kpi-card highlight">
+      <span class="kpi-label">Tiempo de detección</span>
+      <span class="kpi-value" id="kpiTiempoDeteccion">0.0<small>min</small></span>
+      <span class="kpi-foot">ataque &rarr; alerta (promedio)</span>
+    </div>
+    <div class="kpi-card highlight">
+      <span class="kpi-label">Tiempo de atención</span>
+      <span class="kpi-value" id="kpiTiempoAtencion">0.0<small>min</small></span>
+      <span class="kpi-foot">alerta &rarr; bloqueo (promedio)</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Identificados a tiempo</span>
+      <span class="kpi-value" id="kpiOportunidad">0<small>%</small></span>
+      <span class="kpi-foot"><span id="kpiInterrumpidas">0</span> operaciones interrumpidas</span>
+    </div>
+  </section>
+
+  <!-- ============ MAIN GRID ============ -->
+  <section class="main-grid">
+
+    <!-- Feed en vivo -->
+    <div class="panel feed-panel">
+      <div class="panel-head">
+        <h2>Tráfico en vivo</h2>
+        <span class="badge" id="feedFaseBadge">POSTEST</span>
+      </div>
+      <div class="feed-list" id="feedList">
+        <p class="feed-empty">Inicia la simulación para ver el tráfico entrante.</p>
+      </div>
+    </div>
+
+    <!-- Gráfico tiempos -->
+    <div class="panel chart-panel">
+      <div class="panel-head">
+        <h2>Tiempo de respuesta por incidente</h2>
+        <span class="legend">
+          <span class="legend-dot" style="background:var(--warning)"></span>Detección
+          <span class="legend-dot" style="background:var(--danger)"></span>Atención
+        </span>
+      </div>
+      <canvas id="chartTiempos" height="160"></canvas>
+    </div>
+
+    <!-- Comparativo Pretest vs Postest -->
+    <div class="panel compare-panel">
+      <div class="panel-head">
+        <h2>Comparación Pretest &middot; Postest</h2>
+      </div>
+      <canvas id="chartComparativo" height="180"></canvas>
+      <div class="compare-stats" id="compareStats"></div>
+    </div>
+
+    <!-- Tabla de incidentes -->
+    <div class="panel table-panel">
+      <div class="panel-head">
+        <h2>Incidentes confirmados</h2>
+        <div class="table-actions">
+          <a class="btn btn-ghost btn-sm" id="btnExportPre" href="/api/export/pretest.csv">Exportar Pretest CSV</a>
+          <a class="btn btn-ghost btn-sm" id="btnExportPost" href="/api/export/postest.csv">Exportar Postest CSV</a>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="tablaIncidentes">
+          <thead>
+            <tr>
+              <th>Código</th><th>Tipo</th><th>Área</th>
+              <th>Detección (min)</th><th>Atención (min)</th>
+              <th>Oportuno</th><th>Interrumpido</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+  </section>
+
+  <footer class="app-footer">
+    Proyecto de tesis &middot; Ingeniería de Sistemas e Informática &middot; Universidad de Huánuco
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
